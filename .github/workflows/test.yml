@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: trim21/setup-rust@v0.0.2
+      - uses: trim21/setup-rust@v0.0.3
 
       - name: Install nextest
         uses: taiki-e/install-action@v2
@@ -42,7 +42,7 @@ jobs:
         with:
           python-version: '3.13'
 
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           activate-environment: true
           enable-cache: true
