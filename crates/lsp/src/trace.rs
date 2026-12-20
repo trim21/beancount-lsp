@@ -59,10 +59,7 @@ impl FrameSplitter {
   fn push(&mut self, bytes: &[u8], direction: Direction, sink: &TraceSink) {
     self.buf.extend_from_slice(bytes);
 
-    loop {
-      let Some(header_end) = find_bytes(&self.buf, HEADER_END) else {
-        break;
-      };
+    while let Some(header_end) = find_bytes(&self.buf, HEADER_END) {
       let Some(content_len) = parse_content_length(&self.buf[..header_end]) else {
         self.buf.drain(..header_end + HEADER_END.len());
         continue;
