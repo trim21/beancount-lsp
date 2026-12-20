@@ -1227,8 +1227,11 @@ include "common.bean"
     let git_uri: Url = "git:/home/trim21/projects/count/current.bean?ref=~"
       .parse()
       .unwrap();
-
     assert_eq!(normalize_uri(&git_uri), git_uri);
+
+    let windows_style_git_uri: Url =
+      "git:/C:/Users/trim21/current.bean?ref=~".parse().unwrap();
+    assert_eq!(normalize_uri(&windows_style_git_uri), windows_style_git_uri);
   }
 
   #[tokio::test]
@@ -1241,7 +1244,15 @@ include "common.bean"
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("current.bean");
     let file_uri = ledger_uri(&path);
-    let git_uri: Url = format!("git:{}?ref=~", path.display()).parse().unwrap();
+    let git_uri: Url = format!(
+      "git:{}?ref=~",
+      file_uri
+        .as_str()
+        .strip_prefix("file://")
+        .unwrap_or(file_uri.as_str())
+    )
+    .parse()
+    .unwrap();
 
     let file_text = "; comment\n2026-01-01 open Assets:Cash USD\n";
     let git_text = "2026-01-01 open Assets:Cash USD\n";
