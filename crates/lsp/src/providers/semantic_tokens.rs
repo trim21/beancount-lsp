@@ -207,15 +207,28 @@ fn collect_directive_tokens(
       push_opt_with_span(content, &tx.payee, TokenKind::String, out);
       push_opt_with_span(content, &tx.narration, TokenKind::String, out);
 
-      push_tags(content, &tx.tags, out);
-      push_tags(content, &tx.links, out);
+      if let Some(tags_links) = &tx.tags_links {
+        push_tags(content, tags_links, out);
+      }
 
       push_opt_with_span(content, &tx.comment, TokenKind::Comment, out);
 
-      collect_key_values(content, &tx.key_values, out);
-
-      for posting in &tx.postings {
-        collect_posting(content, posting, out);
+      for item in &tx.body {
+        match item {
+          ast::TransactionBody::Posting(posting) => {
+            collect_posting(content, posting, out);
+          }
+          ast::TransactionBody::KeyValue(kv) => {
+            collect_key_value(content, kv, out);
+          }
+          ast::TransactionBody::TagsLinks(tags_links) => {
+            push_tags(content, &tags_links.content, out);
+            push_opt_with_span(content, &tags_links.comment, TokenKind::Comment, out);
+          }
+          ast::TransactionBody::Comment(comment) => {
+            push_with_span(content, &comment.text, TokenKind::Comment, out);
+          }
+        }
       }
     }
     ast::Directive::Commodity(commodity) => {
@@ -332,9 +345,14 @@ fn collect_directive_tokens(
 
 fn collect_posting(
   content: &Rope,
-  posting: &ast::Posting<'_>,
+  posting: &ast::WithOptionalComment<'_, ast::Posting<'_>>,
   out: &mut Vec<RawToken>,
 ) {
+  let ast::WithOptionalComment {
+    content: posting,
+    comment,
+  } = posting;
+
   push_opt_with_span(content, &posting.opt_flag, TokenKind::Keyword, out);
 
   if let Some(amount) = &posting.amount {
@@ -351,8 +369,7 @@ fn collect_posting(
     collect_amount(content, price_annotation, out);
   }
 
-  push_opt_with_span(content, &posting.comment, TokenKind::Comment, out);
-  collect_key_values(content, &posting.key_values, out);
+  push_opt_with_span(content, comment, TokenKind::Comment, out);
 }
 
 fn collect_cost_spec(
@@ -411,16 +428,31 @@ fn collect_custom_value_tokens(
 
 fn collect_key_values(
   content: &Rope,
-  key_values: &[ast::KeyValue<'_>],
+  key_values: &[ast::MetadataItem<'_>],
   out: &mut Vec<RawToken>,
 ) {
-  for kv in key_values {
-    push_with_span(content, &kv.key, TokenKind::Keyword, out);
-
-    if let Some(value) = &kv.value {
-      collect_key_value_value_tokens(content, value, out);
+  for item in key_values {
+    match item {
+      ast::MetadataItem::KeyValue(kv) => collect_key_value(content, kv, out),
+      ast::MetadataItem::Comment(comment) => {
+        push_with_span(content, &comment.text, TokenKind::Comment, out);
+      }
     }
   }
+}
+
+fn collect_key_value(
+  content: &Rope,
+  kv: &ast::WithOptionalComment<'_, ast::KeyValue<'_>>,
+  out: &mut Vec<RawToken>,
+) {
+  push_with_span(content, &kv.content.key, TokenKind::Keyword, out);
+
+  if let Some(value) = &kv.content.value {
+    collect_key_value_value_tokens(content, value, out);
+  }
+
+  push_opt_with_span(content, &kv.comment, TokenKind::Comment, out);
 }
 
 fn collect_key_value_value_tokens(

@@ -105,7 +105,11 @@ pub fn account_at_position(
         None
       }
     }
-    ast::Directive::Transaction(tx) => tx.postings.iter().find_map(|posting| {
+    ast::Directive::Transaction(tx) => tx.body.iter().find_map(|item| {
+      let ast::TransactionBody::Posting(posting) = item else {
+        return None;
+      };
+      let posting = &posting.content;
       span_contains(posting.account.span, byte_idx).then(|| {
         to_range(posting.account.span)
           .map(|range| (posting.account.content.to_string(), range))

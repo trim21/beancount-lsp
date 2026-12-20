@@ -331,7 +331,11 @@ fn is_within_currency_context(doc: &Document, byte_idx: usize) -> bool {
           .map(|currency| span_contains(currency.span))
           .unwrap_or(false)
     }
-    Some(ast::Directive::Transaction(tx)) => tx.postings.iter().any(|posting| {
+    Some(ast::Directive::Transaction(tx)) => tx.body.iter().any(|item| {
+      let ast::TransactionBody::Posting(posting) = item else {
+        return false;
+      };
+      let posting = &posting.content;
       posting
         .amount
         .as_ref()
@@ -427,9 +431,9 @@ fn is_within_account_context_parsed_directive(
       span_contains(pad.account.span) || span_contains(pad.from_account.span)
     }
     ast::Directive::Close(close) => span_contains(close.account.span),
-    ast::Directive::Transaction(tx) => {
-      tx.postings.iter().any(|p| span_contains(p.account.span))
-    }
+    ast::Directive::Transaction(tx) => tx.body.iter().any(|item| {
+      matches!(item, ast::TransactionBody::Posting(p) if span_contains(p.content.account.span))
+    }),
     _ => false,
   }
 }
