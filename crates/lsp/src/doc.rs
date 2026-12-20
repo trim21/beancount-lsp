@@ -18,6 +18,9 @@ pub(crate) fn find_document(
   if let Some(doc) = documents.get(uri) {
     return Some(Arc::clone(doc));
   }
+  if !uri.scheme().as_str().eq_ignore_ascii_case("file") {
+    return None;
+  }
 
   let target = uri
     .to_file_path()

@@ -16,6 +16,7 @@ mod server;
 #[cfg(test)]
 pub mod test_utils;
 mod text;
+mod trace;
 
 use clap::{Parser, ValueEnum, error::ErrorKind as ClapErrorKind};
 use server::Backend;
@@ -64,6 +65,14 @@ struct Cli {
   /// Log file path; defaults to stderr when omitted.
   #[arg(long)]
   log_file: Option<PathBuf>,
+
+  /// Dump all JSON-RPC messages to the file given by --trace-file.
+  #[arg(long, requires = "trace_file")]
+  trace: bool,
+
+  /// File path for the JSON-RPC trace written by --trace.
+  #[arg(long, requires = "trace")]
+  trace_file: Option<PathBuf>,
 }
 
 // Server implementation lives in server.rs; lib.rs keeps CLI parsing and bootstrapping only.
@@ -178,8 +187,25 @@ pub async fn main(argv: Vec<String>) -> Result<()> {
     log_dest
   );
 
-  let stdin = tokio::io::stdin();
-  let stdout = tokio::io::stdout();
+  let trace_sink = if cli.trace {
+    let path = cli
+      .trace_file
+      .as_ref()
+      .ok_or_else(|| Error::invalid_params("--trace requires --trace-file"))?;
+    let sink = trace::TraceSink::open(path).map_err(|err| {
+      Error::invalid_params(format!(
+        "failed to open trace file {}: {err}",
+        path.display()
+      ))
+    })?;
+    spdlog::info!("rpc trace enabled destination={}", path.display());
+    Some(sink)
+  } else {
+    None
+  };
+
+  let stdin = trace::TraceReader::new(tokio::io::stdin(), trace_sink.clone());
+  let stdout = trace::TraceWriter::new(tokio::io::stdout(), trace_sink);
 
   let (service, socket) = LspService::build(Backend::new).finish();
   // Pull diagnostics block on the ledger checker, so give requests enough slots to keep
