@@ -200,7 +200,12 @@ fn collect_currencies(
         }
       }
       ast::Directive::Transaction(tx) => {
-        for posting in &tx.postings {
+        for item in &tx.body {
+          let ast::TransactionBody::Posting(posting) = item else {
+            continue;
+          };
+          let posting = &posting.content;
+
           if let Some(amount) = &posting.amount
             && let Some(currency) = &amount.currency
           {

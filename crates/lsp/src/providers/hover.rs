@@ -70,8 +70,12 @@ fn posting_at_position(
   let span_contains = |span: ast::Span| span.start <= byte_idx && byte_idx <= span.end;
 
   let posting_index = tx
-    .postings
+    .body
     .iter()
+    .filter_map(|item| match item {
+      ast::TransactionBody::Posting(posting) => Some(&posting.content),
+      _ => None,
+    })
     .position(|posting| span_contains(posting.account.span))?;
   let transaction_index = directives[..=directive_idx]
     .iter()
