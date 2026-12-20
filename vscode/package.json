@@ -19,7 +19,7 @@
   },
   "packageManager": "pnpm@11.28.10",
   "dependencies": {
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^11.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
