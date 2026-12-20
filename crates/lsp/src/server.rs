@@ -83,7 +83,15 @@ pub(crate) fn documents_bfs(
   ordered
 }
 
+fn is_file_uri(uri: &Url) -> bool {
+  uri.scheme().as_str().eq_ignore_ascii_case("file")
+}
+
 fn normalize_uri(uri: &Url) -> Url {
+  if !is_file_uri(uri) {
+    return uri.clone();
+  }
+
   let Some(path) = uri.to_file_path() else {
     return uri.clone();
   };
@@ -99,6 +107,9 @@ fn resolve_document_from_snapshot(
   if let Some(doc) = find_document(documents, uri) {
     return Some(doc);
   }
+  if !is_file_uri(uri) {
+    return None;
+  }
 
   let path = uri.to_file_path()?;
   let content = fs::read_to_string(path.as_ref()).ok()?;
@@ -106,6 +117,9 @@ fn resolve_document_from_snapshot(
 }
 
 async fn reparse_document_from_disk_async(uri: Url) -> Option<Arc<Document>> {
+  if !is_file_uri(&uri) {
+    return None;
+  }
   let path: PathBuf = uri.to_file_path()?.to_path_buf();
 
   let content = tokio::fs::read_to_string(&path).await.ok()?;
@@ -620,10 +634,13 @@ impl Backend {
         .await
         .insert(normalized_uri.clone(), uri);
     }
-    let _ = self.indexer_tx.send(IndexerCommand::Update {
-      uri: normalized_uri,
-      text,
-    });
+    // Virtual documents (git diff views etc.) must not overwrite journal entries.
+    if is_file_uri(&normalized_uri) {
+      let _ = self.indexer_tx.send(IndexerCommand::Update {
+        uri: normalized_uri,
+        text,
+      });
+    }
   }
 }
 
@@ -1203,5 +1220,96 @@ include "common.bean"
     assert_eq!(results.by_uri.len(), 1);
 
     worker.await.unwrap();
+  }
+
+  #[test]
+  fn normalize_uri_keeps_non_file_schemes() {
+    let git_uri: Url = "git:/home/trim21/projects/count/current.bean?ref=~"
+      .parse()
+      .unwrap();
+    assert_eq!(normalize_uri(&git_uri), git_uri);
+
+    let windows_style_git_uri: Url =
+      "git:/C:/Users/trim21/current.bean?ref=~".parse().unwrap();
+    assert_eq!(normalize_uri(&windows_style_git_uri), windows_style_git_uri);
+  }
+
+  #[tokio::test]
+  async fn file_and_git_documents_keep_separate_text_for_semantic_tokens() {
+    use tower_lsp_server::LspService;
+    use tower_lsp_server::ls_types::TextDocumentIdentifier;
+
+    let (service, _socket) = LspService::new(Backend::new);
+    let backend = service.inner().clone();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("current.bean");
+    let file_uri = ledger_uri(&path);
+    let git_uri: Url = format!(
+      "git:{}?ref=~",
+      file_uri
+        .as_str()
+        .strip_prefix("file://")
+        .unwrap_or(file_uri.as_str())
+    )
+    .parse()
+    .unwrap();
+
+    let file_text = "; comment\n2026-01-01 open Assets:Cash USD\n";
+    let git_text = "2026-01-01 open Assets:Cash USD\n";
+
+    backend
+      .update_document(file_uri.clone(), file_text.to_owned())
+      .await;
+    backend
+      .update_document(git_uri.clone(), git_text.to_owned())
+      .await;
+
+    let stored_file = backend
+      .documents_text
+      .read()
+      .await
+      .get(&file_uri)
+      .cloned()
+      .unwrap();
+    let stored_git = backend
+      .documents_text
+      .read()
+      .await
+      .get(&git_uri)
+      .cloned()
+      .unwrap();
+    assert_eq!(stored_file.as_str(), file_text);
+    assert_eq!(stored_git.as_str(), git_text);
+
+    let tokens_for = |uri: Url| {
+      let backend = backend.clone();
+      async move {
+        backend
+          .semantic_tokens_full(SemanticTokensParams {
+            work_done_progress_params: Default::default(),
+            partial_result_params: Default::default(),
+            text_document: TextDocumentIdentifier { uri },
+          })
+          .await
+          .unwrap()
+          .unwrap()
+      }
+    };
+
+    let file_tokens = tokens_for(file_uri).await;
+    let git_tokens = tokens_for(git_uri).await;
+    let expected_file =
+      semantic_tokens::semantic_tokens_full_from_text(file_text).unwrap();
+    let expected_git =
+      semantic_tokens::semantic_tokens_full_from_text(git_text).unwrap();
+
+    assert_eq!(
+      serde_json::to_value(file_tokens).unwrap(),
+      serde_json::to_value(expected_file).unwrap()
+    );
+    assert_eq!(
+      serde_json::to_value(git_tokens).unwrap(),
+      serde_json::to_value(expected_git).unwrap()
+    );
   }
 }
