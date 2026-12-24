@@ -199,10 +199,10 @@ importers:
         specifier: ^1.100.0
         version: 1.150.0
       '@typescript-eslint/eslint-plugin':
-        specifier: ^8.76.0
+        specifier: ^8.77.0
         version: 8.77.0(@typescript-eslint/parser@8.77.0(eslint@10.17.0)(typescript@6.0.3))(eslint@10.17.0)(typescript@6.0.3)
       '@typescript-eslint/parser':
-        specifier: ^8.76.0
+        specifier: ^8.77.0
         version: 8.77.0(eslint@10.17.0)(typescript@6.0.3)
       '@vscode/test-electron':
         specifier: ^4.0.0
@@ -229,7 +229,7 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
       typescript-eslint:
-        specifier: ^8.76.0
+        specifier: ^8.77.0
         version: 8.77.0(eslint@10.17.0)(typescript@6.0.3)
 
 packages:
