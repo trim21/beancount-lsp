@@ -472,7 +472,7 @@ fn collect_key_value_value_tokens(
     ast::KeyValueValue::Bool(_) => {
       push_with_span(content, value, TokenKind::Keyword, out)
     }
-    ast::KeyValueValue::Number(expr) => collect_number_expr(content, expr, out),
+    ast::KeyValueValue::Number { expr, .. } => collect_number_expr(content, expr, out),
   }
 }
 
