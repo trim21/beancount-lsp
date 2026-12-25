@@ -11,4 +11,7 @@ ropey = "1.6.1"
 tokio = { version = "1.55.0", features = ["fs", "io-std", "macros", "rt-multi-thread", "sync"] }
 tower-lsp-server = "0.23.0"
 
+[profile.release]
+trim-paths = "object"
+
 [patch.crates-io]
